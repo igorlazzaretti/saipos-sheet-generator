@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Extrator de Cardápio Saipos para Excel/CSV</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            padding: 20px;
+            background-color: #f4f4f9;
+            color: #333;
+        }
+
+        h1 {
+            color: #2c3e50;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        textarea {
+            width: 100%;
+            height: 150px;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-family: monospace;
+        }
+
+        .config-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+            background: #eef;
+            padding: 10px;
+            border-radius: 4px;
+        }
+
+        .config-item {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .config-item input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+
+        button {
+            padding: 10px 20px;
+            cursor: pointer;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+            transition: background 0.3s;
+        }
+
+        .btn-primary {
+            background-color: #3498db;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: #2980b9;
+        }
+
+        .btn-success {
+            background-color: #27ae60;
+            color: white;
+            margin-left: 10px;
+        }
+
+        .btn-success:hover {
+            background-color: #219150;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            font-size: 14px;
+        }
+
+        th,
+        td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+
+        th {
+            background-color: #f8f9fa;
+            font-weight: bold;
+        }
+
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+
+        .img-preview {
+            max-width: 50px;
+            max-height: 50px;
+            object-fit: cover;
+        }
+
+        .instructions {
+            background: #fff3cd;
+            color: #856404;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            border: 1px solid #ffeeba;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h1>Extrator de Produtos Saipos</h1>
+
+        <div class="instructions">
+            <strong>Como usar:</strong>
+            <ol>
+                <li>No site do Saipos, clique com o botão direito na lista de produtos e vá em <em>Inspecionar</em>.
+                </li>
+                <li>Copie o HTML do elemento que envolve os produtos (ou copie o `body` inteiro se preferir).</li>
+                <li>Cole no campo abaixo.</li>
+                <li>Clique em <strong>Processar HTML</strong>. Se a tabela ficar vazia, ajuste os "Seletores CSS"
+                    conforme a estrutura do site.</li>
+            </ol>
+        </div>
+
+        <div class="input-group">
+            <label for="htmlInput">Cole o HTML aqui:</label>
+            <textarea id="htmlInput" placeholder="<div class='item'>...</div>"></textarea>
+        </div>
+
+        <div class="config-row">
+            <div class="config-item">
+                <label>Seletor do Item</label>
+                <input type="text" id="selItem" value=".item-content, .item-card, .product-item, div[class*='item']"
+                    placeholder="Ex: .sc-xyz">
+            </div>
+            <div class="config-item">
+                <label>Seletor da Categoria</label>
+                <input type="text" id="selCat" value=".category-title, .section-title, h2, h3"
+                    placeholder="Ex: .category-title">
+            </div>
+            <div class="config-item">
+                <label>Seletor do Nome</label>
+                <input type="text" id="selName" value=".item-title, h3, h4, .name" placeholder="Ex: .title">
+            </div>
+            <div class="config-item">
+                <label>Seletor do Preço</label>
+                <input type="text" id="selPrice" value=".item-price, .price, span[class*='price']"
+                    placeholder="Ex: .price">
+            </div>
+            <div class="config-item">
+                <label>Seletor da Imagem</label>
+                <input type="text" id="selImg" value=".item-img, img" placeholder="Ex: img">
+            </div>
+        </div>
+
+        <button class="btn-primary" onclick="processHtml()">Processar HTML</button>
+        <button class="btn-success" onclick="exportToCsv()">Baixar Planilha (CSV)</button>
+
+        <table id="resultTable">
+            <thead>
+                <tr>
+                    <th>Nome</th>
+                    <th>Categoria</th>
+                    <th>Preço</th>
+                    <th>Descrição</th>
+                    <th>URL da Imagem</th>
+                    <th>Preview</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Resultados aparecerão aqui -->
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        function processHtml() {
+            let htmlContent = document.getElementById('htmlInput').value;
+
+            // Decodifica entidades HTML se o usuário colou código escapado (ex: &lt;div)
+            if (htmlContent.trim().startsWith('&lt;')) {
+                const txt = document.createElement("textarea");
+                txt.innerHTML = htmlContent;
+                htmlContent = txt.value;
+            }
+
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(htmlContent, 'text/html');
+
+            const selItem = document.getElementById('selItem').value;
+            const selCat = document.getElementById('selCat').value;
+            const selName = document.getElementById('selName').value;
+            const selPrice = document.getElementById('selPrice').value;
+            const selImg = document.getElementById('selImg').value;
+
+            const tbody = document.querySelector('#resultTable tbody');
+            tbody.innerHTML = '';
+
+            // Tenta encontrar os itens baseados no seletor
+            let items = doc.querySelectorAll(selItem);
+
+            if (items.length === 0) {
+                alert('Nenhum item encontrado com o seletor: ' + selItem + '\n\nTente inspecionar o elemento do produto no site e verifique a classe correta.');
+                return;
+            }
+
+            let count = 0;
+            const processedNames = new Set();
+
+            items.forEach(item => {
+                const nameEl = item.querySelector(selName);
+                const priceEl = item.querySelector(selPrice);
+
+                // Só adiciona se tiver pelo menos nome
+                if (nameEl) {
+                    const name = nameEl.innerText.trim();
+
+                    if (processedNames.has(name)) return;
+                    processedNames.add(name);
+
+                    const price = priceEl ? priceEl.innerText.trim().replace(/\n/g, ' ') : '';
+
+                    // Tenta pegar descrição (geralmente um p ou small próximo)
+                    let desc = '';
+                    const descEl = item.querySelector('p, .description, small');
+                    if (descEl && descEl !== nameEl && descEl !== priceEl) {
+                        desc = descEl.innerText.trim();
+                    }
+
+                    // Lógica para imagem (src ou background-image)
+                    let imgUrl = '';
+                    const imgEl = item.querySelector(selImg);
+                    if (imgEl) {
+                        imgUrl = imgEl.getAttribute('src') || imgEl.getAttribute('data-src') || imgEl.src || '';
+                    }
+                    // Fallback para background-image em div
+                    if (!imgUrl) {
+                        const style = item.getAttribute('style');
+                        if (style && style.includes('url(')) {
+                            const match = style.match(/url\(["']?([^"']*)["']?\)/);
+                            if (match) imgUrl = match[1];
+                        }
+                    }
+
+                    // Lógica para encontrar categoria (procura em irmãos anteriores ou ancestrais)
+                    let category = '';
+                    let curr = item;
+                    while (curr && curr.tagName !== 'BODY' && curr.tagName !== 'HTML') {
+                        let sibling = curr.previousElementSibling;
+                        while (sibling) {
+                            if (sibling.matches(selCat)) {
+                                category = sibling.innerText.trim();
+                                break;
+                            }
+                            const catInSibling = sibling.querySelector(selCat);
+                            if (catInSibling) {
+                                category = catInSibling.innerText.trim();
+                                break;
+                            }
+                            sibling = sibling.previousElementSibling;
+                        }
+                        if (category) break;
+                        curr = curr.parentElement;
+                    }
+
+                    const row = `<tr>
+                    <td>${name}</td>
+                    <td>${category}</td>
+                    <td>${price}</td>
+                    <td>${desc}</td>
+                    <td>${imgUrl}</td>
+                    <td>${imgUrl ? `<img src="${imgUrl}" class="img-preview">` : ''}</td>
+                </tr>`;
+                    tbody.innerHTML += row;
+                    count++;
+                }
+            });
+
+            if (count === 0) alert("Itens encontrados, mas não foi possível extrair os nomes. Verifique o 'Seletor do Nome'.");
+        }
+
+        function exportToCsv() {
+            const rows = document.querySelectorAll("table tr");
+            let csvContent = "data:text/csv;charset=utf-8,\uFEFF"; // BOM para acentuação no Excel
+
+            rows.forEach(row => {
+                const cols = row.querySelectorAll("td, th");
+                let rowData = [];
+                // Pega apenas as 5 primeiras colunas (ignora o preview da imagem)
+                for (let i = 0; i < Math.min(cols.length, 5); i++) {
+                    // Escapa aspas duplas para o formato CSV
+                    let text = cols[i].innerText.replace(/"/g, '""');
+                    rowData.push(`"${text}"`);
+                }
+                csvContent += rowData.join(",") + "\r\n";
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "produtos_saipos.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+    </script>
+
+</body>
+
+</html>
